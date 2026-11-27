@@ -2,7 +2,6 @@ const WebSocket = require('ws');
 const port = process.env.PORT || 8080;
 const wss = new WebSocket.Server({ port });
 
-// { roomName: { pass: "123", host: "НикСоздателя", started: false, clients: Set } }
 const rooms = {};
 
 function broadcastRooms() {
@@ -39,10 +38,8 @@ function leaveCurrentRoom(ws) {
   if (room.clients.size === 0) {
     delete rooms[rName];
   } else {
-    // Если вышел создатель, передаём права хоста следующему игроку
     if (room.host === ws.nick) {
-      const nextHost = room.clients.values().next().value;
-      room.host = nextHost.nick;
+      room.host = room.clients.values().next().value.nick;
     }
     room.clients.forEach(peer => {
       if (peer.readyState === WebSocket.OPEN) peer.send(`PEER_LEFT|${ws.nick}`);
@@ -81,7 +78,7 @@ wss.on('connection', (ws) => {
       }
       rooms[rName] = { pass: rPass, host: ws.nick, started: false, clients: new Set([ws]) };
       ws.room = rName;
-      ws.send(`JOIN_OK|${rName}|1|0`); // 1 = я хост, 0 = игра ещё не началась
+      ws.send(`JOIN_OK|${rName}|1|0`);
       sendRoomPlayers(rName);
       broadcastRooms();
     }
@@ -103,7 +100,6 @@ wss.on('connection', (ws) => {
       });
       room.clients.add(ws);
       ws.room = rName;
-      // Отправляем вошедшему: название, isHost (0), started (1 если игра уже идёт!)
       ws.send(`JOIN_OK|${rName}|0|${room.started ? '1' : '0'}`);
       sendRoomPlayers(rName);
     }
@@ -137,4 +133,3 @@ wss.on('connection', (ws) => {
 });
 
 console.log('Server running on port ' + port);
-    
